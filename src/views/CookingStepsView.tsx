@@ -2,7 +2,10 @@ import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Mic, MicOff, X, ChevronLeft, ChevronRight, Minus, Plus, Clock, Pause, Play, RotateCcw } from 'lucide-react';
 import { useRecipe } from '../context/recipes';
-import { useAppStore } from '../store/appStore';
+import { useAppStore, TEXT_SCALES, type TextScale } from '../store/appStore';
+
+const TEXT_SIZE_LABEL: Record<TextScale, string> = { 1: 'normal', 1.2: 'large', 1.4: 'extra large' };
+const TEXT_SIZE_SHORT: Record<TextScale, string> = { 1: '', 1.2: 'L', 1.4: 'XL' };
 import { THEMES } from '../data/themes';
 import { useRecipeImage } from '../hooks/useRecipeImage';
 import { useWakeLock } from '../hooks/useWakeLock';
@@ -78,8 +81,9 @@ function CookingSteps({ recipe, recipeId, onClose, onDone }: CookingStepsViewPro
   const note = useAppStore((s) => s.notes[recipeId] ?? '');
   useWakeLock();
   const dialogProps = useDialog(onClose, `Cooking ${recipe.name}`);
-  const { setRating, units, pantry, removeFromPantry } = useAppStore(useShallow((s) => ({
+  const { setRating, units, pantry, removeFromPantry, textScale, setTextScale } = useAppStore(useShallow((s) => ({
     setRating: s.setRating, units: s.units, pantry: s.pantry, removeFromPantry: s.removeFromPantry,
+    textScale: s.textScale, setTextScale: s.setTextScale,
   })));
   const onRate = (stars: 1 | 2 | 3) => setRating(recipeId, stars);
   // Pantry items this recipe used — offered for removal when finished.
@@ -234,13 +238,23 @@ function CookingSteps({ recipe, recipeId, onClose, onDone }: CookingStepsViewPro
       <div className="max-w-[480px] mx-auto w-full flex flex-col h-full">
         {/* Header */}
         <div className="flex items-center justify-between px-6 pt-8 pb-4 flex-shrink-0">
-          <button
-            aria-label="Close cooking mode"
-            onClick={onClose}
-            className="w-11 h-11 rounded-full bg-white/10 flex items-center justify-center active:scale-90 transition-transform"
-          >
-            <X size={20} className="text-white" strokeWidth={2.5} />
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              aria-label="Close cooking mode"
+              onClick={onClose}
+              className="w-11 h-11 rounded-full bg-white/10 flex items-center justify-center active:scale-90 transition-transform"
+            >
+              <X size={20} className="text-white" strokeWidth={2.5} />
+            </button>
+            <button
+              onClick={() => setTextScale(TEXT_SCALES[(TEXT_SCALES.indexOf(textScale) + 1) % TEXT_SCALES.length])}
+              aria-label={`Text size: ${TEXT_SIZE_LABEL[textScale]} (tap to change)`}
+              className="h-11 px-3 rounded-full bg-white/10 flex items-center justify-center gap-0.5 active:scale-90 transition-transform text-white font-body font-bold"
+            >
+              <span className="text-[13px]">A</span><span className="text-[18px] leading-none">A</span>
+              {textScale > 1 && <span className="text-[11px] text-white/70 ml-1">{TEXT_SIZE_SHORT[textScale]}</span>}
+            </button>
+          </div>
           <div className="text-center">
             {isIntro && (
               <p className="font-body text-white/60 text-[13px] font-semibold truncate max-w-[200px]">
@@ -499,10 +513,8 @@ function CookingSteps({ recipe, recipeId, onClose, onDone }: CookingStepsViewPro
                         style={{
                           fontSize: (() => {
                             const len = recipe.steps[stepIndex - 1].length;
-                            if (len > 180) return 15;
-                            if (len > 120) return 18;
-                            if (len > 75) return 22;
-                            return 28;
+                            const base = len > 180 ? 15 : len > 120 ? 18 : len > 75 ? 22 : 28;
+                            return Math.round(base * textScale);
                           })(),
                         }}
                       >

@@ -95,3 +95,6 @@ export function errorBody(message: string, err: unknown): { error: string; detai
   }
   return { error: message, detail: parts.join(' ← ').slice(0, 600) };
 }
+
+/** AI recipe generation can be switched off with AI_GENERATION_ENABLED=false (no Claude calls, no cost). */
+export const aiEnabled = (): boolean => !/^(false|0|off|no)$/i.test((process.env.AI_GENERATION_ENABLED ?? '').trim());

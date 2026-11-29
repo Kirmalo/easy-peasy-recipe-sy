@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { Ratelimit } from '@upstash/ratelimit';
-import { corsHeaders, json, originAllowed, clientIp, hasRedis, errorBody, makeRedis } from './_lib/http.js';
+import { corsHeaders, json, originAllowed, clientIp, hasRedis, errorBody, makeRedis, aiEnabled } from './_lib/http.js';
 import { sanitizeRecipe, AI_ID_BASE } from '../src/lib/recipeValidation.js';
 import { moderateRecipe, blockedPantryItems } from '../src/lib/moderation.js';
 import type { ThemeName } from '../src/types/index.js';
@@ -9,7 +9,7 @@ import type { ThemeName } from '../src/types/index.js';
 // tool_choice is still accepted with that model's default thinking settings.
 const MODEL = process.env.ANTHROPIC_MODEL || 'claude-haiku-4-5-20251001';
 const PER_IP_DAILY = Number(process.env.AI_DAILY_LIMIT_PER_IP) || 5;
-const GLOBAL_DAILY = Number(process.env.AI_DAILY_LIMIT_GLOBAL) || 500;
+const GLOBAL_DAILY = Number(process.env.AI_DAILY_LIMIT_GLOBAL) || 100;
 
 const redis = hasRedis() ? makeRedis() : null;
 
@@ -51,6 +51,10 @@ async function handler(request: Request): Promise<Response> {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405, headers);
   if (!originAllowed(request)) return json({ error: 'Origin not allowed' }, 403, headers);
+
+  if (!aiEnabled()) {
+    return json({ error: 'AI recipes are turned off.', disabled: true }, 503, headers);
+  }
 
   const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
   if (!apiKey) {

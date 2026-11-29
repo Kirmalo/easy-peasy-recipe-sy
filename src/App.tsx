@@ -22,10 +22,10 @@ const PantrySheet = lazy(() => import('./components/PantrySheet').then((m) => ({
 
 export default function App() {
   const { route, setView, openDetail, startCooking, closeOverlay } = useRoute();
-  const { pantry, myAiRecipes, communityRecipes, setCommunityRecipes, addToMaking, markCooked } = useAppStore(
+  const { pantry, myAiRecipes, communityRecipes, setCommunityRecipes, setAiEnabled, addToMaking, markCooked } = useAppStore(
     useShallow((s) => ({
       pantry: s.pantry, myAiRecipes: s.myAiRecipes, communityRecipes: s.communityRecipes,
-      setCommunityRecipes: s.setCommunityRecipes, addToMaking: s.addToMaking, markCooked: s.markCooked,
+      setCommunityRecipes: s.setCommunityRecipes, setAiEnabled: s.setAiEnabled, addToMaking: s.addToMaking, markCooked: s.markCooked,
     })),
   );
   const [showFilters, setShowFilters] = useState(false);
@@ -51,14 +51,15 @@ export default function App() {
       .then((r) => (r.ok ? r.json() : []))
       .then((data: unknown) => {
         // Older deployments return a bare array; newer ones { recipes, upvotes }.
-        const body = (Array.isArray(data) ? { recipes: data } : data ?? {}) as { recipes?: unknown; upvotes?: unknown };
+        const body = (Array.isArray(data) ? { recipes: data } : data ?? {}) as { recipes?: unknown; upvotes?: unknown; aiEnabled?: unknown };
+        if (typeof body.aiEnabled === 'boolean') setAiEnabled(body.aiEnabled);
         const upvotes = body.upvotes && typeof body.upvotes === 'object'
           ? Object.fromEntries(Object.entries(body.upvotes).map(([k, v]) => [Number(k), Number(v) || 0]))
           : {};
         setCommunityRecipes(sanitizeRecipes(body.recipes), upvotes);
       })
       .catch(() => { /* non-fatal */ });
-  }, [setCommunityRecipes]);
+  }, [setCommunityRecipes, setAiEnabled]);
 
   const aiRecipes = useMemo(() => [...myAiRecipes, ...communityRecipes], [myAiRecipes, communityRecipes]);
 
@@ -107,7 +108,7 @@ export default function App() {
           )}
             <button
               onClick={() => setShowSync(true)}
-              aria-label={syncStatus === 'off' ? 'Sync across devices' : `Device sync (${syncStatus === 'error' ? 'error' : 'on'})`}
+              aria-label={syncStatus === 'off' ? 'Sync and backup' : `Sync and backup (sync ${syncStatus === 'error' ? 'error' : 'on'})`}
               className="relative w-9 h-9 rounded-full bg-[var(--surface-cream)] flex items-center justify-center active:scale-90 transition-transform"
             >
               <Smartphone size={16} strokeWidth={2.4} className="text-[var(--text-secondary)]" aria-hidden="true" />

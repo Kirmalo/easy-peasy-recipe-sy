@@ -1,4 +1,4 @@
-import { corsHeaders, json, originAllowed, hasRedis, VOTES_KEY, REPORTS_KEY, errorBody, makeRedis } from './_lib/http.js';
+import { corsHeaders, json, originAllowed, hasRedis, VOTES_KEY, REPORTS_KEY, errorBody, makeRedis, aiEnabled } from './_lib/http.js';
 import { sanitizeRecipes } from '../src/lib/recipeValidation.js';
 import { moderateRecipe } from '../src/lib/moderation.js';
 
@@ -11,7 +11,7 @@ async function handler(request: Request): Promise<Response> {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
   if (request.method !== 'GET') return json({ error: 'Method not allowed' }, 405, headers);
   if (!originAllowed(request)) return json({ error: 'Origin not allowed' }, 403, headers);
-  if (!hasRedis()) return json({ recipes: [], upvotes: {} }, 200, headers);
+  if (!hasRedis()) return json({ recipes: [], upvotes: {}, aiEnabled: aiEnabled() }, 200, headers);
 
   try {
     const redis = makeRedis();
@@ -34,7 +34,7 @@ async function handler(request: Request): Promise<Response> {
     const upvotes = Object.fromEntries(
       Object.entries(upvotesRaw ?? {}).filter(([id]) => visible.has(id)).map(([id, n]) => [id, Number(n) || 0]),
     );
-    return json({ recipes, upvotes }, 200, headers, {
+    return json({ recipes, upvotes, aiEnabled: aiEnabled() }, 200, headers, {
       'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
     });
   } catch (err) {

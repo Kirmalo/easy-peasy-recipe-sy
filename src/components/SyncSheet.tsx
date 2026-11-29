@@ -6,6 +6,7 @@ import { useAppStore } from '../store/appStore';
 import { useDialog } from '../hooks/useDialog';
 import { createSync, linkSync, disableSync, pull, push, fetchSnapshot } from '../lib/syncClient';
 import { normalizeSyncCode } from '../lib/syncCode';
+import { BackupSection } from './BackupSection';
 
 interface SyncSheetProps {
   onClose: () => void;
@@ -16,7 +17,7 @@ interface SyncSheetProps {
 const syncLink = (code: string) => `${window.location.origin}/?sync=${code}`;
 
 export function SyncSheet({ onClose, initialCode }: SyncSheetProps) {
-  const dialogProps = useDialog(onClose, 'Sync across devices');
+  const dialogProps = useDialog(onClose, 'Sync and backup');
   const { syncCode, syncStatus, lastSyncedAt } = useAppStore(
     useShallow((s) => ({ syncCode: s.syncCode, syncStatus: s.syncStatus, lastSyncedAt: s.lastSyncedAt })),
   );
@@ -62,7 +63,7 @@ export function SyncSheet({ onClose, initialCode }: SyncSheetProps) {
       >
         <div className="flex items-center justify-between px-6 pt-6 pb-2">
           <h2 className="font-display font-semibold text-[var(--text-primary)] text-[24px] flex items-center gap-2">
-            <Smartphone size={20} strokeWidth={2.4} aria-hidden="true" /> Sync across devices
+            <Smartphone size={20} strokeWidth={2.4} aria-hidden="true" /> Sync &amp; backup
           </h2>
           <button onClick={onClose} aria-label="Close sync" className="w-9 h-9 rounded-full bg-[var(--surface-muted)] flex items-center justify-center active:scale-90 transition-transform">
             <X size={16} strokeWidth={2.5} className="text-[var(--text-primary)]" />
@@ -139,6 +140,7 @@ export function SyncSheet({ onClose, initialCode }: SyncSheetProps) {
             </>
           )}
           {error && <p role="alert" className="text-[13px] text-red-600 mt-3">{error}</p>}
+          <BackupSection />
         </div>
       </motion.div>
     </div>

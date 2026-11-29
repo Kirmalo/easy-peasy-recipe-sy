@@ -11,7 +11,7 @@ import { AffiliateDisclosure } from './AffiliateDisclosure';
 import { useDialog } from '../hooks/useDialog';
 import { recipeUrl } from '../lib/router';
 import { formatAmount } from '../lib/scaleAmount';
-import { findSubstitute } from '../lib/matching';
+import { findSubstitute, isStaple } from '../lib/matching';
 import { verifiedDietary } from '../lib/allergens';
 import { UnitToggle } from './UnitToggle';
 import { AllergenList } from './AllergenList';
@@ -27,14 +27,6 @@ interface RecipeDetailProps {
 }
 
 
-async function shareShoppingList(missing: string[], recipeName: string) {
-  const text = `Shopping list for ${recipeName}:\n${missing.map((m) => `• ${m}`).join('\n')}`;
-  if (navigator.share) {
-    await navigator.share({ title: `${recipeName} — shopping list`, text });
-  } else {
-    await navigator.clipboard.writeText(text);
-  }
-}
 
 export function RecipeDetail({
   recipeId,
@@ -45,6 +37,7 @@ export function RecipeDetail({
   const note = useAppStore((s) => s.notes[recipeId] ?? '');
   const units = useAppStore((s) => s.units);
   const setNote = useAppStore((s) => s.setNote);
+  const addToShopping = useAppStore((s) => s.addToShopping);
   const onNoteChange = (text: string) => setNote(recipeId, text);
   const recipe = useRecipe(recipeId);
   const [imgLoaded, setImgLoaded] = useState(false);
@@ -59,6 +52,8 @@ export function RecipeDetail({
 
   const theme = THEMES[recipe.theme];
   const match = computeMatch(recipe, pantry);
+  // Staples (salt, oil…) are assumed to be in the cupboard; don't clutter the list with them.
+  const toBuy = match.missing.filter((m) => !isStaple(m));
   const inCookbook = cookbook.includes(recipe.id);
   const inMaking = making.includes(recipe.id);
   const showFallback = !imageUrl || imgError || !imgLoaded;
@@ -191,21 +186,22 @@ export function RecipeDetail({
                 </span>
               )}
             </h2>
-            {match.missing.length > 0 && (
+            {toBuy.length > 0 && (
               <button
-                onClick={async () => {
-                  await shareShoppingList(match.missing, recipe.name);
+                onClick={() => {
+                  addToShopping(toBuy, recipe.name);
                   setCopied(true);
                   setTimeout(() => setCopied(false), 2000);
                 }}
+                aria-label={`Add ${toBuy.length} missing ingredient${toBuy.length !== 1 ? 's' : ''} to the shopping list`}
                 className="flex items-center gap-1.5 px-3 py-2 rounded-full font-body text-[12px] font-semibold active:scale-95 transition-all"
                 style={{
                   background: copied ? 'var(--success-100)' : theme.soft,
                   color: copied ? 'var(--success-700)' : theme.dark,
                 }}
               >
-                <ShoppingCart size={13} strokeWidth={2.5} />
-                {copied ? 'Copied!' : `${match.missing.length} to buy`}
+                {copied ? <Check size={13} strokeWidth={3} /> : <ShoppingCart size={13} strokeWidth={2.5} />}
+                {copied ? 'Added to list' : `Add ${toBuy.length} to list`}
               </button>
             )}
           </div>

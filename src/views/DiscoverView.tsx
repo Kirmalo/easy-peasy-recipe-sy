@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { SwipeCard } from '../components/SwipeCard';
 import { IconButton } from '../components/IconButton';
 import { AIRecipeSheet } from '../components/AIRecipeSheet';
+import { TonightSheet } from '../components/TonightSheet';
 import { useRecipes } from '../context/recipes';
 import { computeMatch, isStaple, compareByEase, ingMatches } from '../lib/matching';
 import { verifiedDietary } from '../lib/allergens';
@@ -36,6 +37,7 @@ export function DiscoverView({
   const [aiGenerating, setAiGenerating] = useState(false);
   const [aiRecipe, setAiRecipe] = useState<Recipe | null>(null);
   const [aiError, setAiError] = useState<string | null>(null);
+  const [showTonight, setShowTonight] = useState(false);
 
   const generateRecipe = async () => {
     if (pantry.length === 0) return;
@@ -62,6 +64,7 @@ export function DiscoverView({
 
   const { builtIn: catalog, ready: catalogReady, byId } = useRecipes();
   const lastPassed = useAppStore((s) => s.lastPassed);
+  const aiEnabled = useAppStore((s) => s.aiEnabled);
   const undoPass = useAppStore((s) => s.undoPass);
   const clearUndo = useAppStore((s) => s.clearUndo);
   const lastPassedRecipe = lastPassed !== null ? byId.get(lastPassed) : undefined;
@@ -237,6 +240,13 @@ export function DiscoverView({
                   Discover
                 </h1>
                 <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+                  <button
+                    onClick={() => setShowTonight(true)}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full active:scale-95 transition-transform font-body text-[12px] font-bold"
+                    style={{ background: 'var(--surface-dark)', color: 'white' }}
+                  >
+                    <span aria-hidden="true">🌙</span> Tonight's picks
+                  </button>
                   {modeBadge && (
                     <button
                       onClick={onOpenFilters}
@@ -346,8 +356,8 @@ export function DiscoverView({
             </div>
 
 
-            {/* AI generate button */}
-            <div className="flex flex-col items-center mt-4 gap-2">
+            {/* AI generate button (hidden when the server has AI switched off) */}
+            {aiEnabled && <div className="flex flex-col items-center mt-4 gap-2">
               <button
                 onClick={generateRecipe}
                 disabled={aiGenerating || pantry.length === 0}
@@ -364,7 +374,7 @@ export function DiscoverView({
               {aiError && (
                 <p className="font-body text-[12px] text-red-500 text-center px-6">{aiError}</p>
               )}
-            </div>
+            </div>}
           </>
         ) : unfilteredCount > 0 ? (
           <div className="text-center py-16" style={{ animation: 'float-in 0.5s ease-out' }}>
@@ -393,7 +403,7 @@ export function DiscoverView({
                   Clear search
                 </button>
               )}
-              {pantry.length > 0 && (
+              {aiEnabled && pantry.length > 0 && (
                 <button
                   onClick={generateRecipe}
                   disabled={aiGenerating}
@@ -426,7 +436,7 @@ export function DiscoverView({
                 <RotateCcw size={18} strokeWidth={2.5} />
                 Start over
               </button>
-              {pantry.length > 0 && (
+              {aiEnabled && pantry.length > 0 && (
                 <button
                   onClick={generateRecipe}
                   disabled={aiGenerating}
@@ -468,6 +478,10 @@ export function DiscoverView({
             </div>
           </motion.div>
         )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {showTonight && <TonightSheet onClose={() => setShowTonight(false)} onCook={onCookNow} openDetail={openDetail} />}
       </AnimatePresence>
 
       <AnimatePresence>

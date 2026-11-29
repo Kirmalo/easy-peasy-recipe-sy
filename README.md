@@ -2,7 +2,7 @@
 
 A swipe-to-cook recipe discovery app. Add what's in your kitchen, get matched recipes one card at a time — swipe right to cook, left to skip, bookmark to save. Can't find a match? Generate one from your pantry with AI.
 
-Highlights: ingredient substitutions, metric/US unit toggle, allergen badges, pantry use-by dates with a "use it up" ranking, a weekly meal plan that feeds the shopping list, hands-free voice control while cooking, community voting on AI recipes, and account-free sync between devices with a private code.
+Highlights: tonight's picks (three no-thinking suggestions weighted to what's about to go off), a tickable shopping list that moves bought items into the pantry, backup & restore to a file, ingredient substitutions, metric/US unit toggle, allergen badges, pantry use-by dates with a "use it up" ranking, a weekly meal plan that feeds the shopping list, hands-free voice control while cooking, community voting on AI recipes, and account-free sync between devices with a private code.
 
 Installable as a PWA on iOS and Android.
 
@@ -39,10 +39,11 @@ All are optional — without them the app still works, minus the feature that ne
 | Variable | Used by | Purpose |
 |---|---|---|
 | `ANTHROPIC_API_KEY` | `api/generate-recipe` | Enables "Generate a recipe from my pantry" |
+| `AI_GENERATION_ENABLED` | `api/generate-recipe`, `api/community-recipes` | Set to `false` to switch AI recipe generation off entirely: no Claude calls and no cost, and the app hides its Generate buttons. Community recipes already made stay visible. |
 | `ANTHROPIC_MODEL` | `api/generate-recipe` | Override the model (default `claude-haiku-4-5-20251001`). The route uses forced `tool_choice`; check that a newer model still accepts it before switching. |
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | `api/*` | Rate limiting, recipe ids and the shared community recipe pool |
 | `AI_DAILY_LIMIT_PER_IP` | `api/generate-recipe` | Generations per IP per 24 h (default 5) |
-| `AI_DAILY_LIMIT_GLOBAL` | `api/generate-recipe` | Total generations per 24 h across everyone (default 500) — cost backstop |
+| `AI_DAILY_LIMIT_GLOBAL` | `api/generate-recipe` | Total generations per 24 h across everyone (default 100) — cost backstop |
 | `ALLOWED_ORIGINS` | `api/*` | Extra comma-separated origins allowed to call the API from a browser (same-origin is always allowed) |
 | `VOTE_SALT` | `api/community-vote` | Salt for hashing voter IPs (set any random string) |
 | `PIXABAY_API_KEY` | `api/recipe-image` | Fallback food photos. Server-side only (the old `VITE_PIXABAY_API_KEY` name is still read, but no longer shipped to the browser). |

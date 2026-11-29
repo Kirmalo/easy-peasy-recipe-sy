@@ -13,6 +13,8 @@ export type DayKey = (typeof DAYS)[number];
 export const DAY_LABELS: Record<DayKey, string> = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' };
 export type MealPlan = Record<DayKey, number[]>;
 export type Vote = 'up' | 'report';
+export const TEXT_SCALES = [1, 1.2, 1.4] as const;
+export type TextScale = (typeof TEXT_SCALES)[number];
 export const EMPTY_PLAN: MealPlan = { mon: [], tue: [], wed: [], thu: [], fri: [], sat: [], sun: [] };
 
 /** Everything that survives a reload. Bump STORE_VERSION and extend `migrate` when this shape changes. */
@@ -38,12 +40,21 @@ export interface PersistedState {
   syncCode: string | null;
   /** Votes cast on community recipes, so each device votes once. */
   votes: Record<number, Vote>;
+  /** Items added to the shopping list by hand (on top of what saved/planned recipes need). */
+  shoppingExtras: string[];
+  /** Shopping-list items ticked off in the store. */
+  shoppingChecked: string[];
+  /** For items added from a recipe: which recipe they're for. */
+  shoppingSources: Record<string, string>;
+  /** Text size multiplier for cooking mode. */
+  textScale: TextScale;
 }
 
 export const DEFAULT_PERSISTED: PersistedState = {
   pantry: [], appliances: [], filters: DEFAULT_FILTERS, cookbook: [], making: [],
   passed: [], cooked: [], ratings: {}, notes: {}, myAiRecipes: [],
   units: 'original', pantryExpiry: {}, mealPlan: EMPTY_PLAN, syncCode: null, votes: {},
+  shoppingExtras: [], shoppingChecked: [], shoppingSources: {}, textScale: 1,
 };
 
 // ── Validation: storage can hold anything (old versions, manual edits, other tabs) ──
@@ -87,6 +98,13 @@ export function sanitizePersisted(raw: unknown): PersistedState {
     mealPlan: sanitizePlan(o.mealPlan),
     syncCode: typeof o.syncCode === 'string' ? normalizeSyncCode(o.syncCode) : null,
     votes: record(o.votes, isVote),
+    shoppingExtras: [...new Set(strings(o.shoppingExtras).map((x) => x.trim().toLowerCase()))].slice(0, 200),
+    shoppingChecked: [...new Set(strings(o.shoppingChecked))].slice(0, 400),
+    shoppingSources: Object.fromEntries(
+      Object.entries(o.shoppingSources && typeof o.shoppingSources === 'object' ? o.shoppingSources : {})
+        .filter(([k, v]) => typeof v === 'string' && k.length <= 80).map(([k, v]) => [k, String(v).slice(0, 80)]),
+    ),
+    textScale: (TEXT_SCALES as readonly number[]).includes(Number(o.textScale)) ? (Number(o.textScale) as TextScale) : 1,
   };
 }
 
@@ -112,6 +130,9 @@ export function mergePersisted(remote: PersistedState, local: PersistedState): P
     ratings: { ...remote.ratings, ...local.ratings },
     notes: { ...remote.notes, ...local.notes },
     votes: { ...remote.votes, ...local.votes },
+    shoppingExtras: [...new Set([...remote.shoppingExtras, ...local.shoppingExtras])],
+    shoppingChecked: [...new Set([...remote.shoppingChecked, ...local.shoppingChecked])],
+    shoppingSources: { ...remote.shoppingSources, ...local.shoppingSources },
     pantryExpiry: { ...remote.pantryExpiry, ...local.pantryExpiry },
     mealPlan: Object.fromEntries(DAYS.map((d) => [d, union(remote.mealPlan[d], local.mealPlan[d])])),
     myAiRecipes: [...byId.values()],

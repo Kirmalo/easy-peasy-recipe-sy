@@ -4,11 +4,12 @@ import type { ApplianceTag, Filters, Recipe } from '../types';
 import type { UnitSystem } from '../lib/units';
 import {
   DEFAULT_PERSISTED, EMPTY_PLAN, sanitizePersisted,
-  type PersistedState, type Stars, type DayKey, type Vote,
+  type PersistedState, type Stars, type DayKey, type Vote, type TextScale,
 } from './persisted';
 
 export { DAYS, DAY_LABELS, sanitizePersisted } from './persisted';
-export type { PersistedState, Stars, DayKey, MealPlan, Vote } from './persisted';
+export type { PersistedState, Stars, DayKey, MealPlan, Vote, TextScale } from './persisted';
+export { TEXT_SCALES } from './persisted';
 
 type Updater<T> = T | ((prev: T) => T);
 const apply = <T,>(u: Updater<T>, prev: T): T => (typeof u === 'function' ? (u as (p: T) => T)(prev) : u);
@@ -20,6 +21,8 @@ interface SessionState {
   communityUpvotes: Record<number, number>;
   /** Most recent swipe-left, for undo. */
   lastPassed: number | null;
+  /** Whether the server offers AI recipe generation (from the community feed). */
+  aiEnabled: boolean;
   /** Device sync state for the UI. */
   syncStatus: 'off' | 'idle' | 'syncing' | 'error';
   lastSyncedAt: number | null;
@@ -45,6 +48,7 @@ interface Actions {
   setNote: (id: number, text: string) => void;
   addAiRecipe: (r: Recipe) => void;
   setCommunityRecipes: (list: Recipe[], upvotes?: Record<number, number>) => void;
+  setAiEnabled: (on: boolean) => void;
   setUnits: (u: UnitSystem) => void;
   setExpiry: (ingredient: string, date: string | null) => void;
   /** Remove items from the pantry (e.g. used up while cooking). */
@@ -57,12 +61,19 @@ interface Actions {
   setVote: (id: number, vote: Vote) => void;
   /** Replace all persisted data (used by device sync). */
   importState: (data: PersistedState) => void;
+  /** Add items to the shopping list by hand. */
+  addToShopping: (items: string[], forRecipe?: string) => void;
+  removeFromShopping: (item: string) => void;
+  toggleChecked: (item: string) => void;
+  /** Ticked items go into the pantry and leave the list. */
+  moveCheckedToPantry: () => void;
+  setTextScale: (scale: TextScale) => void;
 }
 
 export type AppState = PersistedState & SessionState & Actions;
 
 export const STORE_KEY = 'recipesy-state';
-export const STORE_VERSION = 2;
+export const STORE_VERSION = 3;
 
 // Before the store existed, each field lived under its own localStorage key.
 const LEGACY_KEYS: Partial<Record<keyof PersistedState, string>> = {
@@ -116,6 +127,7 @@ export const useAppStore = create<AppState>()(
       ...DEFAULT_PERSISTED,
       communityRecipes: [],
       communityUpvotes: {},
+      aiEnabled: true,
       lastPassed: null,
       syncStatus: 'off',
       lastSyncedAt: null,
@@ -144,6 +156,7 @@ export const useAppStore = create<AppState>()(
 
       addAiRecipe: (r) => set((s) => ({ myAiRecipes: [r, ...s.myAiRecipes.filter((x) => x.id !== r.id)].slice(0, 200) })),
       setCommunityRecipes: (list, upvotes = {}) => set({ communityRecipes: list, communityUpvotes: upvotes }),
+      setAiEnabled: (aiEnabled) => set({ aiEnabled }),
       setUnits: (units) => set({ units }),
       setExpiry: (ing, date) => set((s) => {
         const next = { ...s.pantryExpiry };
@@ -163,6 +176,34 @@ export const useAppStore = create<AppState>()(
       setSyncStatus: (syncStatus, lastSyncedAt) => set((s) => ({ syncStatus, lastSyncedAt: lastSyncedAt ?? s.lastSyncedAt })),
       setVote: (id, vote) => set((s) => ({ votes: { ...s.votes, [id]: vote } })),
       importState: (data) => set(sanitizePersisted(data)),
+      addToShopping: (items, forRecipe) => set((s) => {
+        const next = [...s.shoppingExtras];
+        const sources = { ...s.shoppingSources };
+        const added = items.map((raw) => raw.trim().toLowerCase()).filter(Boolean);
+        for (const item of added) {
+          if (!next.includes(item)) next.push(item);
+          if (forRecipe) sources[item] = forRecipe; else delete sources[item];
+        }
+        return { shoppingExtras: next, shoppingSources: sources, shoppingChecked: s.shoppingChecked.filter((c) => !added.includes(c)) };
+      }),
+      removeFromShopping: (item) => set((s) => ({
+        shoppingSources: Object.fromEntries(Object.entries(s.shoppingSources).filter(([k]) => k !== item)),
+        shoppingExtras: s.shoppingExtras.filter((x) => x !== item),
+        shoppingChecked: s.shoppingChecked.filter((x) => x !== item),
+      })),
+      toggleChecked: (item) => set((s) => ({
+        shoppingChecked: s.shoppingChecked.includes(item) ? s.shoppingChecked.filter((x) => x !== item) : [...s.shoppingChecked, item],
+      })),
+      moveCheckedToPantry: () => set((s) => {
+        const bought = s.shoppingChecked;
+        return {
+          pantry: [...s.pantry, ...bought.filter((b) => !s.pantry.includes(b))],
+          shoppingExtras: s.shoppingExtras.filter((x) => !bought.includes(x)),
+          shoppingSources: Object.fromEntries(Object.entries(s.shoppingSources).filter(([k]) => !bought.includes(k))),
+          shoppingChecked: [],
+        };
+      }),
+      setTextScale: (textScale) => set({ textScale }),
     }),
     {
       name: STORE_KEY,
@@ -183,6 +224,7 @@ export function pickPersisted(s: PersistedState): PersistedState {
     making: s.making, passed: s.passed, cooked: s.cooked, ratings: s.ratings, notes: s.notes,
     myAiRecipes: s.myAiRecipes, units: s.units, pantryExpiry: s.pantryExpiry, mealPlan: s.mealPlan,
     syncCode: s.syncCode, votes: s.votes,
+    shoppingExtras: s.shoppingExtras, shoppingChecked: s.shoppingChecked, shoppingSources: s.shoppingSources, textScale: s.textScale,
   };
 }
 
